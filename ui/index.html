@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>卡盒</title>
+    <link rel="stylesheet" href="/ui/plugin-base.css" />
+    <link rel="stylesheet" href="/plugins/flashcards/app.css" />
+    <script src="/ui/plugin-theme.js"></script>
+  </head>
+  <body>
+    <main class="wl-page wl-page-wide flashcards-app">
+      <header class="wl-header">
+        <div>
+          <h1 class="wl-title">卡盒</h1>
+          <p class="wl-desc">错题本与间隔复习。牌组、卡片和复习记录只保存在本机。</p>
+        </div>
+        <div class="wl-row flashcards-io">
+          <span class="wl-badge" id="countBadge">0 张</span>
+          <button class="wl-btn wl-btn-ghost" id="exportBtn" type="button">导出 JSON</button>
+          <label class="wl-btn wl-btn-ghost flashcards-file-btn" for="importFile">导入 JSON</label>
+          <input id="importFile" type="file" accept="application/json,.json" hidden />
+        </div>
+      </header>
+
+      <p class="wl-alert wl-alert-success" id="notice" role="status" hidden></p>
+      <p class="wl-alert wl-alert-error" id="error" role="alert" hidden></p>
+
+      <section class="wl-grid" aria-label="复习概览">
+        <div class="wl-card wl-stat"><span class="wl-stat-label">全部卡片</span><span class="wl-stat-value" id="statTotal">0</span></div>
+        <div class="wl-card wl-stat"><span class="wl-stat-label">现在到期</span><span class="wl-stat-value" id="statDue">0</span></div>
+        <div class="wl-card wl-stat"><span class="wl-stat-label">今日已复习</span><span class="wl-stat-value" id="statReviewed">0</span></div>
+        <div class="wl-card wl-stat"><span class="wl-stat-label">连续复习</span><span class="wl-stat-value" id="statStreak">0</span></div>
+      </section>
+
+      <section class="wl-card wl-stack flashcards-review-card" aria-label="今天复习">
+        <div class="wl-row-between flashcards-review-head">
+          <h2 class="wl-card-title">今天复习</h2>
+          <div class="wl-row flashcards-review-controls">
+            <div class="wl-field flashcards-inline-field">
+              <label class="wl-label wl-sr-only" for="reviewDeckSelect">复习哪个牌组</label>
+              <select class="wl-select" id="reviewDeckSelect">
+                <option value="">全部牌组</option>
+              </select>
+            </div>
+            <button class="wl-btn wl-btn-ghost" id="reloadDueBtn" type="button">刷新队列</button>
+          </div>
+        </div>
+
+        <p class="wl-hint" id="reviewProgress">正在读取到期卡片…</p>
+
+        <div id="reviewEmpty" class="wl-empty" hidden>现在没有到期的卡片。可以继续加卡片，或稍后再来。</div>
+
+        <div id="reviewCard" class="flashcards-review-card-inner" hidden>
+          <div class="flashcards-review-deck" id="reviewDeckName"></div>
+          <div class="flashcards-review-front" id="reviewFront"></div>
+          <div id="reviewAnswerWrap" class="wl-stack" hidden>
+            <div class="flashcards-review-back" id="reviewBack"></div>
+            <p class="wl-hint flashcards-review-note" id="reviewNote" hidden></p>
+          </div>
+          <div class="wl-actions">
+            <button class="wl-btn wl-btn-primary" id="revealBtn" type="button">显示答案</button>
+          </div>
+          <div class="wl-actions flashcards-rating-row" id="ratingRow" hidden>
+            <button class="wl-btn" data-rating="again" type="button">重来 · 10分钟</button>
+            <button class="wl-btn" data-rating="hard" type="button">困难</button>
+            <button class="wl-btn wl-btn-primary" data-rating="good" type="button">一般</button>
+            <button class="wl-btn" data-rating="easy" type="button">简单</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="wl-split" aria-label="卡片管理与编辑">
+        <div class="wl-card wl-stack flashcards-list-panel">
+          <div class="wl-row-between">
+            <h2 class="wl-card-title">卡片</h2>
+            <button class="wl-btn wl-btn-primary" id="newCardBtn" type="button">加一张卡片</button>
+          </div>
+
+          <div class="wl-field">
+            <label class="wl-label" for="searchInput">搜索</label>
+            <input class="wl-input" id="searchInput" type="search" maxlength="120" placeholder="搜正面、答案、标签、备注…" autocomplete="off" />
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="listDeckSelect">牌组筛选</label>
+            <select class="wl-select" id="listDeckSelect">
+              <option value="">全部牌组</option>
+            </select>
+          </div>
+
+          <div id="cardList" class="flashcards-list" aria-live="polite"></div>
+          <div class="wl-actions">
+            <button class="wl-btn" id="moreCardsBtn" type="button" hidden>加载更多</button>
+          </div>
+        </div>
+
+        <div class="wl-card wl-stack flashcards-editor-panel" id="cardEditorPanel">
+          <div class="wl-row-between">
+            <h2 class="wl-card-title" id="editorTitle">新卡片</h2>
+            <button class="wl-btn wl-btn-ghost" id="resetEditorBtn" type="button" hidden>取消编辑</button>
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="cardDeckSelect">牌组</label>
+            <select class="wl-select" id="cardDeckSelect"></select>
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="frontInput">正面：问题或提示</label>
+            <textarea class="wl-textarea" id="frontInput" rows="3" maxlength="1000" placeholder="例如：这条指令是做什么的？"></textarea>
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="backInput">背面：答案或解释</label>
+            <textarea class="wl-textarea" id="backInput" rows="5" maxlength="6000" placeholder="写下正确答案，或可以分点解释…"></textarea>
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="tagsInput">标签（可选）</label>
+            <input class="wl-input" id="tagsInput" type="text" maxlength="200" placeholder="用逗号分隔，如：英语, 错题, 第三章" autocomplete="off" />
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="noteInput">备注（可选）</label>
+            <textarea class="wl-textarea" id="noteInput" rows="2" maxlength="2000" placeholder="错因、出处或记忆提示"></textarea>
+          </div>
+          <div class="wl-row flashcards-checks" id="suspendRow" hidden>
+            <label class="wl-check"><input id="suspendInput" type="checkbox" /> 暂停这张卡（暂时不再抽到）</label>
+          </div>
+          <p class="wl-hint" id="cardMeta"></p>
+          <div class="wl-actions">
+            <button class="wl-btn wl-btn-primary" id="saveCardBtn" type="button">收进卡盒</button>
+            <button class="wl-btn wl-btn-danger" id="deleteCardBtn" type="button" hidden>删除卡片</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="wl-card wl-stack" aria-label="牌组管理">
+        <h2 class="wl-card-title">牌组</h2>
+        <div class="flashcards-deck-form">
+          <div class="wl-field">
+            <label class="wl-label" for="deckNameInput">牌组名称</label>
+            <input class="wl-input" id="deckNameInput" type="text" maxlength="40" placeholder="例如：英语单词、数学错题" autocomplete="off" />
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="deckDescInput">说明（可选）</label>
+            <input class="wl-input" id="deckDescInput" type="text" maxlength="200" placeholder="这个牌组装什么" autocomplete="off" />
+          </div>
+          <div class="wl-actions flashcards-deck-actions">
+            <button class="wl-btn wl-btn-primary" id="saveDeckBtn" type="button">新建牌组</button>
+            <button class="wl-btn wl-btn-ghost" id="cancelDeckEditBtn" type="button" hidden>取消编辑</button>
+          </div>
+        </div>
+        <p class="wl-hint">删除牌组会同时删掉里面的卡片；至少保留一个牌组。</p>
+        <div id="deckList" class="flashcards-deck-list"></div>
+      </section>
+    </main>
+    <script src="/plugins/flashcards/app.js"></script>
+  </body>
+</html>

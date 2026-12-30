@@ -1,0 +1,7 @@
+id: flashcards
+name: 卡盒
+version: 0.1.0
+description: 错题本与间隔复习：牌组、卡片、到期队列、聊天抽问、复习统计和本地 JSON 导入导出。
+apiVersion: "1.0.0"
+depends: [tools, web]
+repository: https://github.com/gfdcgjiy/whalelife-plugin-flashcards
